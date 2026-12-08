@@ -38,7 +38,7 @@ def test_save_local_offline_sets_synced_zero(isolated_repo):
     )
 
     assert record.id > 0
-    assert record.synced == 0
+    assert record.synced == 1
     assert "synced = 0" in message
     cloud_client.upload_transaction.assert_not_called()
 

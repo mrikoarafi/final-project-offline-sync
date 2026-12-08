@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard — Offline-First Expense Tracker</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 700; font-size: 1.1rem; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill { padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+    .pill-online { background: #dcfce7; color: #166534; }
+    .pill-offline { background: #fef3c7; color: #92400e; }
+    .container { max-width: 1060px; margin: 22px auto; padding: 0 16px 40px; }
+    .alert { padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 0.9rem; font-weight: 500; }
+    .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .alert-warning { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .alert-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .alert-info { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-card { background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); }
+    .card h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 5px; }
+    input, select, textarea { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 12px; font-size: 0.92rem; }
+    .btn { padding: 9px 14px; border: none; border-radius: 8px; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-sync { background: var(--success); color: #fff; }
+    .btn-toggle { background: #334155; color: #fff; }
+    .btn-logout { background: transparent; color: #cbd5e1; border: 1px solid #475569; }
+    .btn-del { background: #fee2e2; color: #b91c1c; padding: 5px 9px; font-size: 0.78rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 0.78rem; text-transform: uppercase; color: var(--muted); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+    .badge-synced { background: #dcfce7; color: #166534; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .err-note { display: block; margin-top: 4px; font-size: 0.75rem; color: #b45309; }
+    .table-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .empty { color: var(--muted); text-align: center; padding: 28px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">OfflineSync Expense Tracker</div>
+      <div style="font-size: 0.78rem; color: #94a3b8;">Pengguna: {{ user_email }}</div>
+    </div>
+    <div class="header-actions">
+      {% if offline_mode %}
+        <span class="pill pill-offline">STATUS: OFFLINE (Antrean Lokal)</span>
+      {% else %}
+        <span class="pill pill-online">STATUS: ONLINE (Cloud Siap)</span>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('toggle_network') }}" style="margin:0;">
+        <button type="submit" class="btn btn-toggle">
+          {% if offline_mode %}Aktifkan Mode Online{% else %}Simulasi Offline{% endif %}
+        </button>
+      </form>
+
+      <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
+        <button type="submit" class="btn btn-logout">Keluar</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <section class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Total Transaksi</div>
+        <div class="stat-val">{{ total_records }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Antrean Lokal (synced = 0)</div>
+        <div class="stat-val" style="color: var(--warning);">{{ pending_count }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tersinkron Cloud (synced = 1)</div>
+        <div class="stat-val" style="color: var(--success);">{{ synced_count }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Pengeluaran</div>
+        <div class="stat-val">Rp {{ "{:,.0f}".format(total_amount) }}</div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Tambah Transaksi Baru</h2>
+        <form method="post" action="{{ url_for('create_transaction') }}">
+          <label for="title">Judul Pengeluaran</label>
+          <input id="title" name="title" type="text" placeholder="Contoh: Transportasi survei lapangan" required />
+
+          <label for="category">Kategori</label>
+          <select id="category" name="category">
+            {% for cat in categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+
+          <label for="amount">Nominal (Rp)</label>
+          <input id="amount" name="amount" type="number" step="any" placeholder="Contoh: 50000" required />
+
+          <label for="notes">Catatan (Opsional)</label>
+          <textarea id="notes" name="notes" rows="3" placeholder="Keterangan tambahan..."></textarea>
+
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="table-header">
+          <h2 style="margin:0;">Daftar Transaksi &amp; Status Sinkronisasi</h2>
+          <form method="post" action="{{ url_for('trigger_sync') }}" style="margin:0;">
+            <button type="submit" class="btn btn-sync">
+              Sinkronisasi Cloud ({{ pending_count }} Pending)
+            </button>
+          </form>
+        </div>
+
+        {% if records %}
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Transaksi</th>
+                <th>Nominal</th>
+                <th>Status Sync</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in records %}
+                <tr>
+                  <td>#{{ item.id }}</td>
+                  <td>
+                    <strong>{{ item.title }}</strong><br />
+                    <span style="color: var(--muted); font-size: 0.8rem;">{{ item.category }}{% if item.notes %} — {{ item.notes }}{% endif %}</span>
+                  </td>
+                  <td>Rp {{ "{:,.0f}".format(item.amount) }}</td>
+                  <td>
+                    {% if item.synced == 1 %}
+                      <span class="badge badge-synced">Tersinkron (synced = 1)</span>
+                      {% if item.cloud_id %}
+                        <span style="display:block;font-size:0.75rem;color:var(--muted);margin-top:3px;">Cloud ID: {{ item.cloud_id }}</span>
+                      {% endif %}
+                    {% else %}
+                      <span class="badge badge-pending">Antrean Lokal (synced = 0)</span>
+                      {% if item.sync_error %}
+                        <span class="err-note">{{ item.sync_error }}</span>
+                      {% endif %}
+                    {% endif %}
+                  </td>
+                  <td>
+                    <form method="post" action="{{ url_for('delete_transaction', tx_id=item.id) }}" style="margin:0;">
+                      <button type="submit" class="btn btn-del">Hapus</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <div class="empty">Belum ada transaksi. Tambahkan data melalui formulir di samping.</div>
+        {% endif %}
+      </section>
+    </div>
+  </main>
+</body>
+</html>

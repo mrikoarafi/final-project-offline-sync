@@ -1,0 +1,30 @@
+# Virtual Environments
+venv/
+.venv/
+env/
+
+# Python Cache & Artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local SQLite Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets & Environment Variables
+.env
+.env.local
+firebase-key.json
+*credentials*.json
+*secret*.json
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
